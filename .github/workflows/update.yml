@@ -17,24 +17,34 @@ jobs:
 
       - name: Bump formula to latest GitHub release
         env:
-          REPO: Papaya-Voldemort/Monochromium
+          REPO: nelxdev/Monochromium
           FORMULA: Formula/monochromium.rb
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
 
-          api="https://api.github.com/repos/$REPO/releases/latest"
-          tag=$(curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" "$api" \
-            | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"])')
+          api="https://api.github.com/repos/$REPO/releases?per_page=100"
+          releases_json=$(curl -fsSL --retry 3 -L \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$api")
+
+          tag=$(python3 -c 'import json,re,sys; print("\n".join(r["tag_name"] for r in json.load(sys.stdin) if not r["draft"] and not r["prerelease"] and re.fullmatch(r"[vV][0-9]+([.][0-9]+)+", r["tag_name"])))' <<<"$releases_json" | head -n1)
+          if [ -z "$tag" ]; then
+            echo "No stable release found in $api" >&2
+            exit 1
+          fi
+
           version=${tag#v}
           asset="monochromium-v${version}-macos-universal"
           download_url="https://github.com/$REPO/releases/download/$tag/$asset"
 
-          current=$(sed -n "s|^  url \".*/download/v\([0-9.]*\)/.*\"$|\1|p" "$FORMULA")
+          current=$(sed -n "s|^  url \".*/download/v\([^/\"]*\)/.*\"$|\1|p" "$FORMULA")
 
-          echo "Latest GitHub release: $version (formula has: $current)"
+          echo "Latest stable release: $version (formula has: $current)"
 
-          if [ -z "$tag" ] || [ -z "$version" ] || [ -z "$current" ]; then
-            echo "Failed to resolve release tag or current formula version" >&2
+          if [ -z "$current" ]; then
+            echo "Could not determine the version currently pinned in $FORMULA" >&2
             exit 1
           fi
 
@@ -43,7 +53,8 @@ jobs:
             exit 0
           fi
 
-          checksum=$(curl -fsSL "https://github.com/$REPO/releases/download/$tag/SHA256SUMS" \
+          checksum=$(curl -fsSL --retry 3 -L \
+            "https://github.com/$REPO/releases/download/$tag/SHA256SUMS" \
             | awk -v a="$asset" '$2 ~ "/"a"$" {print $1}')
 
           if [ -z "$checksum" ]; then
@@ -59,5 +70,11 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add "$FORMULA"
+
+          if git diff --cached --quiet; then
+            echo "Formula already matches $version; nothing to commit."
+            exit 0
+          fi
+
           git commit -m "monochromium $version"
-          git push
+          git push origin "HEAD:${GITHUB_REF_NAME}"
