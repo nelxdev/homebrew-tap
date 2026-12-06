@@ -1,12 +1,12 @@
 class Monochromium < Formula
   desc "Fast, local-first CLI note-taking app for developers"
-  homepage "https://github.com/Papaya-Voldemort/Monochromium"
-  url "https://github.com/Papaya-Voldemort/Monochromium/releases/download/v0.6.0/monochromium-v0.6.0-macos-universal"
-  sha256 "e2baae7e219275d3de2b1830e7f8368b1e778e1c7cc44ead1e00eb951413cc1b"
+  homepage "https://github.com/nelxdev/Monochromium"
+  url "https://github.com/nelxdev/Monochromium/releases/download/v0.6.1/monochromium-v0.6.1-macos-universal"
+  sha256 "c9215a190a45174e8388b93fbf9429fa6a68e507f71e9c878e68996b2db6c8e7"
   license "MIT"
 
   livecheck do
-    url "https://github.com/Papaya-Voldemort/Monochromium/releases.atom"
+    url "https://github.com/nelxdev/Monochromium/releases.atom"
     regex(/[vV]?(\d+(?:\.\d+)+)[._-]?/i)
   end
 
